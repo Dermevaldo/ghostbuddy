@@ -12,7 +12,8 @@
 //       (o script pc/notify_bridge.py faz isso sozinho)
 //    2) Pela rede: http://<ip-do-esp32>/notify?app=X&title=Y&body=Z
 //  O PC tambem pode mandar a hora pelo USB:  TIME|<epoch>
-//  Botao BOOT (GPIO0): troca de tela.
+//  Botao (BUTTON_PIN, padrao D4 -> GND) ou BOOT (GPIO0): troca de tela.
+//  Toque curto = proxima tela / fecha notificacao. Segurar 1 s = volta pra carinha.
 // =====================================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -25,6 +26,13 @@
 #include <U8g2lib.h>
 #include <ArduinoJson.h>
 #include "config.h"
+
+#ifndef BUTTON_PIN
+#define BUTTON_PIN 4
+#endif
+#ifndef AUTO_ROTATE
+#define AUTO_ROTATE 0
+#endif
 
 #ifndef DISPLAY_SSD1306
 #define DISPLAY_SSD1306 0
@@ -411,15 +419,23 @@ void drawNotification() {
 // ------------------------------ botao --------------------------------
 void pollButton() {
   static bool last = HIGH;
-  static uint32_t lastChange = 0;
-  bool v = digitalRead(0);
-  if (v != last && millis() - lastChange > 40) {
-    lastChange = millis();
+  static uint32_t lastChange = 0, pressedAt = 0;
+  static bool longDone = false;
+  bool v = digitalRead(BUTTON_PIN) && digitalRead(0);   // qualquer um dos dois
+  uint32_t now = millis();
+  if (v != last && now - lastChange > 40) {
+    lastChange = now;
     last = v;
-    if (v == LOW) {
-      if (showingNotif) { showingNotif = false; }          // fecha a notificacao
-      else { screen = (Screen)((screen + 1) % SCR_COUNT); screenSince = millis(); manualUntil = millis() + 60000; }
+    if (v == LOW) { pressedAt = now; longDone = false; }
+    else if (!longDone) {                                  // soltou: toque curto
+      if (showingNotif) showingNotif = false;              // fecha a notificacao
+      else { screen = (Screen)((screen + 1) % SCR_COUNT); screenSince = now; manualUntil = now + 60000; }
     }
+  }
+  if (last == LOW && !longDone && now - pressedAt > 1000) {  // segurou 1 s
+    longDone = true;
+    showingNotif = false;
+    screen = SCR_FACE; screenSince = now;
   }
 }
 
@@ -427,6 +443,7 @@ void pollButton() {
 void setup() {
   Serial.begin(115200);
   pinMode(0, INPUT_PULLUP);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
   Wire.begin(PIN_SDA, PIN_SCL);
   // diagnostico: procura o display no I2C e mostra no Serial Monitor
   int found = 0, addr = 0;
@@ -495,7 +512,7 @@ void loop() {
   }
 
   // rodizio de telas
-  if (!showingNotif && now > manualUntil && now - screenSince > SCREEN_SECONDS * 1000UL) {
+  if (AUTO_ROTATE && !showingNotif && now > manualUntil && now - screenSince > SCREEN_SECONDS * 1000UL) {
     screen = (Screen)((screen + 1) % SCR_COUNT);
     screenSince = now;
   }

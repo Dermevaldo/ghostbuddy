@@ -23,8 +23,14 @@
 #define PIN_SDA 21
 #define PIN_SCL 22
 
+// --- Botao de trocar tela ---
+// Botao entre este pino e o GND (sem resistor). O BOOT da placa tambem funciona.
+// Toque curto = proxima tela; segurar 1 s = volta pra carinha.
+#define BUTTON_PIN 4                // D4
+#define AUTO_ROTATE 0               // 1 = tambem troca de tela sozinho
+
 // --- Comportamento ---
-#define SCREEN_SECONDS        8     // tempo de cada tela no rodizio
+#define SCREEN_SECONDS        8     // tempo de cada tela no rodizio (se AUTO_ROTATE 1)
 #define NOTIFY_SECONDS        10    // tempo que a notificacao fica na tela
 #define WEATHER_UPDATE_MIN    15    // atualizar clima a cada X minutos
 #define SLEEP_HOUR_START      23    // carinha com sono a partir de...
