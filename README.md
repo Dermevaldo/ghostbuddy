@@ -27,10 +27,20 @@ Um amiguinho de mesa com **ESP32 DevKit V1** e **display OLED 1.3" (SH1106, I2C)
 Ligação: VCC→3V3, GND→GND, SCL→GPIO22, SDA→GPIO21. O botão **BOOT** troca de tela.
 
 ## Notificações do PC
+**Windows**
+```powershell
+pip install pyserial winrt-runtime winrt-Windows.UI.Notifications winrt-Windows.UI.Notifications.Management winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.ApplicationModel
+python pc\notify_bridge.py                 # acha a porta COM sozinho
+python pc\notify_bridge.py --send "Oi" "Teste"
+```
+Na primeira vez, o Windows pede permissão pra ler as notificações. Se negar, libere em
+Configurações > Privacidade e segurança > Notificações.
+
+**Linux**
 ```bash
 pip install pyserial
-python3 pc/notify_bridge.py                       # acha a porta sozinho
-python3 pc/notify_bridge.py --send "Oi" "Teste"   # teste rápido
+python3 pc/notify_bridge.py
+python3 pc/notify_bridge.py --send "Oi" "Teste"
 ```
 Protocolo serial (115200): `NOTIFY|app|titulo|texto` e `TIME|<epoch>`.
 Pela rede: `http://<ip-do-esp32>/notify?app=X&title=Y&body=Z`.

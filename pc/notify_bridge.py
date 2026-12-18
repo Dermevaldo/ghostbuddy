@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
 """
-GhostBuddy - ponte de notificacoes do PC (Linux) para o ESP32 pelo USB.
+GhostBuddy - ponte de notificacoes do PC (Windows ou Linux) para o ESP32 pelo USB.
 
-Escuta as notificacoes da area de trabalho (D-Bus org.freedesktop.Notifications,
-as mesmas que aparecem no canto da tela) e manda cada uma para o GhostBuddy.
-Tambem acerta a hora do ESP32 pelo relogio do PC quando conecta.
+Escuta as notificacoes da area de trabalho (as mesmas que aparecem no canto da tela)
+e manda cada uma para o GhostBuddy. Tambem acerta a hora do ESP32 pelo relogio do PC.
 
-Requisitos:  pip install pyserial      (e o programa dbus-monitor, que ja vem no Linux)
+Requisitos:
+  Windows:  pip install pyserial winrt-runtime winrt-Windows.UI.Notifications ^
+                winrt-Windows.UI.Notifications.Management winrt-Windows.Foundation ^
+                winrt-Windows.Foundation.Collections winrt-Windows.ApplicationModel
+            e permitir: Configuracoes > Privacidade e seguranca > Notificacoes >
+            "Permitir que aplicativos acessem suas notificacoes" (o Windows pergunta na 1a vez)
+  Linux:    pip install pyserial   (usa o dbus-monitor, que ja vem no sistema)
 Uso:
-    python3 notify_bridge.py                      # acha a porta sozinho
-    python3 notify_bridge.py --port /dev/ttyUSB0
+    python notify_bridge.py                       # acha a porta sozinho
+    python notify_bridge.py --port COM3           # Windows
+    python3 notify_bridge.py --port /dev/ttyUSB0  # Linux
     python3 notify_bridge.py --ignore Spotify --ignore "Network Manager"
     python3 notify_bridge.py --send "Titulo" "Texto"   # manda uma notificacao de teste e sai
 
-Se der "Permission denied" na porta:  sudo usermod -aG dialout $USER  (e saia/entre na sessao)
+Linux, "Permission denied" na porta:  sudo usermod -aG dialout $USER  (e saia/entre na sessao)
+Windows, porta ocupada: feche o Monitor Serial da Arduino IDE.
 """
 import argparse
+import asyncio
 import glob
+import os
 import queue
 import re
 import subprocess
@@ -30,7 +39,22 @@ except ImportError:
     sys.exit("Falta o pyserial:  pip install pyserial")
 
 
+IS_WINDOWS = os.name == "nt"
+USB_CHIPS = ("CP210", "CH340", "CH910", "USB-SERIAL", "USB SERIAL", "UART", "SILICON LABS", "WCH")
+
+
 def find_port():
+    try:
+        from serial.tools import list_ports
+        ports = list(list_ports.comports())
+        for p in ports:                                   # prefere os chips USB-serial do ESP32
+            desc = f"{p.description} {p.manufacturer or ''}".upper()
+            if any(c in desc for c in USB_CHIPS):
+                return p.device
+        if ports and not IS_WINDOWS:
+            return sorted(p.device for p in ports if "USB" in p.device or "ACM" in p.device)[0]
+    except Exception:
+        pass
     ports = sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
     return ports[0] if ports else None
 
@@ -150,6 +174,68 @@ def dbus_notifications(out_q):
         time.sleep(3)
 
 
+def windows_notifications(out_q):
+    """Le as notificacoes do Windows (Central de Acoes) por consulta a cada segundo."""
+    try:
+        from winrt.windows.ui.notifications.management import (
+            UserNotificationListener, UserNotificationListenerAccessStatus)
+        from winrt.windows.ui.notifications import NotificationKinds, KnownNotificationBindings
+    except ImportError:
+        try:
+            from winsdk.windows.ui.notifications.management import (
+                UserNotificationListener, UserNotificationListenerAccessStatus)
+            from winsdk.windows.ui.notifications import NotificationKinds, KnownNotificationBindings
+        except ImportError:
+            print("[!!] Faltam os pacotes do Windows. Rode:")
+            print("     pip install winrt-runtime winrt-Windows.UI.Notifications "
+                  "winrt-Windows.UI.Notifications.Management winrt-Windows.Foundation "
+                  "winrt-Windows.Foundation.Collections winrt-Windows.ApplicationModel")
+            os._exit(1)
+
+    async def run():
+        cur = getattr(UserNotificationListener, "current", None)
+        listener = cur if cur is not None and not callable(cur) else UserNotificationListener.get_current()
+        status = await listener.request_access_async()
+        if status != UserNotificationListenerAccessStatus.ALLOWED:
+            print("[!!] O Windows negou acesso as notificacoes.")
+            print("     Va em Configuracoes > Privacidade e seguranca > Notificacoes e permita")
+            print("     'Acesso a notificacoes' para aplicativos. Depois rode de novo.")
+            os._exit(1)
+        print("[ok] acesso as notificacoes do Windows liberado")
+        seen = None
+        while True:
+            try:
+                items = await listener.get_notifications_async(NotificationKinds.TOAST)
+                ids = set()
+                for n in items:
+                    ids.add(n.id)
+                    if seen is None or n.id in seen:
+                        continue
+                    try:
+                        app = n.app_info.display_info.display_name
+                    except Exception:
+                        app = "Windows"
+                    texts = []
+                    try:
+                        tg = getattr(KnownNotificationBindings, "toast_generic", None)
+                        if tg is None or callable(tg):
+                            tg = KnownNotificationBindings.get_toast_generic()
+                        binding = n.notification.visual.get_binding(tg)
+                        if binding:
+                            texts = [t.text for t in binding.get_text_elements()]
+                    except Exception:
+                        pass
+                    title = texts[0] if texts else ""
+                    body = " ".join(texts[1:])
+                    out_q.put([app, "", title, body])
+                seen = ids                       # na 1a vez so marca as antigas, sem enviar
+            except Exception as e:
+                print(f"[..] erro lendo notificacoes: {e}")
+            await asyncio.sleep(1)
+
+    asyncio.run(run())
+
+
 def main():
     ap = argparse.ArgumentParser(description="Notificacoes do PC no GhostBuddy")
     ap.add_argument("--port", help="porta serial (ex.: /dev/ttyUSB0)")
@@ -168,7 +254,8 @@ def main():
 
     threading.Thread(target=board.reader, daemon=True).start()
     q = queue.Queue()
-    threading.Thread(target=dbus_notifications, args=(q,), daemon=True).start()
+    source = windows_notifications if IS_WINDOWS else dbus_notifications
+    threading.Thread(target=source, args=(q,), daemon=True).start()
     ignore = {i.lower() for i in a.ignore}
     print("Escutando notificacoes... (Ctrl+C para sair)")
     last = None
