@@ -26,7 +26,14 @@
 #include <ArduinoJson.h>
 #include "config.h"
 
+#ifndef DISPLAY_SSD1306
+#define DISPLAY_SSD1306 0
+#endif
+#if DISPLAY_SSD1306
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(DISPLAY_ROTATION == 2 ? U8G2_R2 : U8G2_R0, U8X8_PIN_NONE);
+#else
 U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(DISPLAY_ROTATION == 2 ? U8G2_R2 : U8G2_R0, U8X8_PIN_NONE);
+#endif
 WebServer server(80);
 
 // ----------------------------- estado --------------------------------
@@ -421,6 +428,14 @@ void setup() {
   Serial.begin(115200);
   pinMode(0, INPUT_PULLUP);
   Wire.begin(PIN_SDA, PIN_SCL);
+  // diagnostico: procura o display no I2C e mostra no Serial Monitor
+  int found = 0, addr = 0;
+  for (int a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) { Serial.printf("I2C|0x%02X\n", a); found++; if (a == 0x3C || a == 0x3D) addr = a; }
+  }
+  if (!found) Serial.printf("I2C|nada encontrado (confira SDA=%d SCL=%d, 3V3 e GND)\n", PIN_SDA, PIN_SCL);
+  if (addr == 0x3D) u8g2.setI2CAddress(0x3D * 2);
   u8g2.begin();
   u8g2.enableUTF8Print();
   randomSeed(esp_random());
