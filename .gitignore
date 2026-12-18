@@ -2,3 +2,4 @@ firmware/ghostbuddy/config.h
 __pycache__/
 *.pyc
 build/
+.vscode/
