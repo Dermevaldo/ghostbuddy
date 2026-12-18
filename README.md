@@ -1,0 +1,44 @@
+# GhostBuddy
+
+Um amiguinho de mesa com **ESP32 DevKit V1** e **display OLED 1.3" (SH1106, I2C)**. Ele mostra:
+
+- uma **carinha de fantasma animada**, que pisca, olha pros lados, se assusta com notificações e fica com sono à noite;
+- **hora** pela internet (NTP) e **data** em português;
+- **clima** da sua cidade pela [Open-Meteo](https://open-meteo.com), grátis e sem chave;
+- **notificações do PC** (Linux) pelo USB, ou de qualquer coisa da rede por HTTP.
+
+![Case](docs/previa-case.png)
+
+## Estrutura
+| Pasta | O que tem |
+|-------|-----------|
+| `firmware/ghostbuddy/` | Sketch Arduino (`ghostbuddy.ino`; o código fica em `ghostbuddy_app.cpp`) |
+| `pc/` | `notify_bridge.py`, que manda as notificações do Linux pro ESP32, e um serviço systemd |
+| `case/` | Case pra impressão 3D: 3MF pronto pra Bambu Lab A1 e os STLs |
+| `case/scripts/` | Script Python que gera o case (manifold3d) |
+
+## Firmware
+1. Arduino IDE com a placa **esp32 (Espressif)**. URL do gerenciador de placas:
+   `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
+2. Bibliotecas: **U8g2** (olikraus) e **ArduinoJson** v7.
+3. Copie `firmware/ghostbuddy/config.example.h` para `config.h` e preencha o Wi-Fi (2.4 GHz), a cidade e as coordenadas.
+4. Placa **ESP32 Dev Module** → Upload.
+
+Ligação: VCC→3V3, GND→GND, SCL→GPIO22, SDA→GPIO21. O botão **BOOT** troca de tela.
+
+## Notificações do PC
+```bash
+pip install pyserial
+python3 pc/notify_bridge.py                       # acha a porta sozinho
+python3 pc/notify_bridge.py --send "Oi" "Teste"   # teste rápido
+```
+Protocolo serial (115200): `NOTIFY|app|titulo|texto` e `TIME|<epoch>`.
+Pela rede: `http://<ip-do-esp32>/notify?app=X&title=Y&body=Z`.
+
+## Case (impressão 3D)
+- Caixa de 64 × 46 × 32 mm, com o display no centro da tampa e o USB saindo reto pela lateral.
+- 2 peças, sem suporte, uma cor só. A tampa imprime de cabeça pra baixo (o arquivo já vem virado).
+- Fecha com 4 parafusos M3 de ~10 mm.
+- As medidas são do módulo OLED 1.3" comum (35,5 × 33,5 mm). Confira as do seu antes de imprimir.
+
+![Corte da tampa](docs/corte-tampa.png)

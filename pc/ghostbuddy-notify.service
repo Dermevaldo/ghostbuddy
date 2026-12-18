@@ -1,0 +1,18 @@
+# Inicia a ponte de notificacoes junto com a sessao (systemd de usuario).
+# Instalar:
+#   mkdir -p ~/.config/systemd/user
+#   cp ghostbuddy-notify.service ~/.config/systemd/user/
+#   (ajuste o caminho do ExecStart abaixo)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now ghostbuddy-notify
+[Unit]
+Description=GhostBuddy - notificacoes do PC no ESP32
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/ghostbuddy/pc/notify_bridge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
