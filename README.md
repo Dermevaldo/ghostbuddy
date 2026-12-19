@@ -1,6 +1,6 @@
 # GhostBuddy
 
-Um amiguinho de mesa com **ESP32 DevKit V1** e **display OLED 1.3" (SH1106, I2C)**. Ele mostra:
+Um amiguinho de mesa com **ESP32 DevKit V1** e **display OLED 0,96" (SSD1306, I2C; o 1,3" SH1106 também funciona no firmware)**. Ele mostra:
 
 - uma **carinha de fantasma animada**, que pisca, olha pros lados, se assusta com notificações e fica com sono à noite;
 - **hora** pela internet (NTP) e **data** em português;
@@ -49,6 +49,6 @@ Pela rede: `http://<ip-do-esp32>/notify?app=X&title=Y&body=Z`.
 - Caixa de 64 × 46 × 32 mm, com o display no centro da tampa e o USB saindo reto pela lateral.
 - 2 peças, sem suporte, uma cor só. A tampa imprime de cabeça pra baixo (o arquivo já vem virado).
 - Fecha com 4 parafusos M3 de ~10 mm.
-- As medidas são do módulo OLED 1.3" comum (35,5 × 33,5 mm). Confira as do seu antes de imprimir.
+- A tampa é feita pro módulo OLED 0,96" comum (placa 27,3 × 27,8 mm, pinos do lado da entrada dos trilhos). Para outro tamanho, mude OW/OH/MY em case/scripts/case.py.
 
 ![Corte da tampa](docs/corte-tampa.png)

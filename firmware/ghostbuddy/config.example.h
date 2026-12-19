@@ -18,7 +18,7 @@
 // 0 = normal, 2 = girado 180 graus (se a tela aparecer de cabeca pra baixo)
 #define DISPLAY_ROTATION 0
 // 1 = display SSD1306 (0.96" ou alguns 1.3"); 0 = SH1106 (padrao do 1.3")
-#define DISPLAY_SSD1306 0
+#define DISPLAY_SSD1306 1
 // Pinos I2C do display (DevKit V1: SDA=21, SCL=22)
 #define PIN_SDA 21
 #define PIN_SCL 22
