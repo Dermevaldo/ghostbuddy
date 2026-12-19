@@ -49,7 +49,8 @@ tray=tray-cube(-L/2-1,-IL/2+0.5,-6.5,6.5,UZ-4.5,UZ+4.5)
 if FACE=='original':
     from shapely.geometry import Point
     e1=affinity.scale(Point(-8,3.5).buffer(3.2,64),1.0,1.3); e2=affinity.scale(Point(8,3.5).buffer(3.2,64),1.0,1.3)
-    smile=Point(0,1.0).buffer(11,128).difference(Point(0,4.5).buffer(11.6,128)).intersection(box(-12,-20,12,-4))
+    # sorriso em D: topo reto (vira ponte na impressao, sem ilha flutuando)
+    smile=Point(0,-3.2).buffer(9.5,128).intersection(box(-12,-20,12,-3.2))
     fang=Polygon([(-4.5,-8.6),(-2.6,-8.6),(-3.55,-11.0)]).union(Polygon([(2.6,-8.6),(4.5,-8.6),(3.55,-11.0)]))
     fg=unary_union([e1,e2,smile.difference(fang.buffer(0.01))])
     fg=unary_union([e1,e2,smile])
@@ -71,9 +72,11 @@ for p in sorted([Polygon(p) for p in tp.to_polygons() if len(p)>2],key=lambda p:
 gx0,gy0,gx1,gy1=g.bounds; ts=44.0/(gx1-gx0)
 g=affinity.scale(affinity.translate(g,-(gx0+gx1)/2,-(gy0+gy1)/2),ts,ts,origin=(0,0)); TH=g.bounds[3]-g.bounds[1]
 br=[box(Polygon(h).centroid.x-0.6,-TH,Polygon(h).centroid.x+0.6,TH) for p in (g.geoms if hasattr(g,'geoms') else [g]) for h in p.interiors]
-g=g.difference(unary_union(br))
+# (gravado: nao precisa das pontes de estencil)
 # from behind, viewer looks -y: right = -x  => text x -> world -x
-tray=tray-M.extrude(cs_from_poly(g),10).transform([[-1,0,0,0],[0,0,-1,Wd/2+3],[0,1,0,HT/2+1]])
+# texto gravado 1 mm (nao vazado): sem ilhas flutuando dentro das letras
+TXT_D=1.0
+tray=tray-M.extrude(cs_from_poly(g),3+TXT_D).transform([[-1,0,0,0],[0,0,-1,Wd/2+3],[0,1,0,HT/2+1]])
 print('texto 44 x',round(TH,1))
 # ---------- lid (modelled top-up; lid top at z=0..T, underside at z=0)
 lid=M.extrude(rrect(L,Wd,4),T)
