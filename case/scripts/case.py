@@ -26,7 +26,9 @@ FL=2.0
 # ESP32 flat, USB at -x
 BL,BW=51.45,28.33; BX0=-IL/2+1.0; BX1=BX0+BL; BZ=FL+9.0; BT=1.6
 # OLED under lid
-OW,OH,GT,PT=35.5,33.5,2.0,1.6; WIN_W,WIN_H=31.0,17.0; WIN_YOFF=1.0
+# Display OLED 0,96" (SSD1306, placa 27,3 x 27,8 mm). Pinos do lado +y (entrada dos trilhos).
+# Area ativa 21,7 x 10,9 mm, deslocada ~2,5 mm pro lado dos pinos.
+OW,OH,GT,PT=27.3+0.5,27.8+0.4,1.6,1.2; WIN_W,WIN_H=23.0,12.4; WIN_YOFF=0.0; MY=-2.5   # placa deslocada pra area acesa ficar no centro da tampa
 # ---------- tray
 tray=M.extrude(rrect(L,Wd,4),HT)-M.extrude(rrect(IL,IW,2),HT).translate([0,0,FL])
 BS=6.0
@@ -92,11 +94,11 @@ lid=lid-M.batch_hull([M.extrude(rrect(WIN_W,WIN_H,1.5),0.01).translate([0,WIN_YO
 # OLED rails under lid: along y, holding x edges; slide in from +y
 for sx in (-1,1):
     xi,xo=sx*(OW/2+0.25),sx*(OW/2+2.3)
-    rail=cube(min(xi,xo),max(xi,xo),-OH/2-2.2,OH/2,-(GT+PT+0.25)-1.6,0)
-    lip=M.batch_hull([cube(min(sx*(OW/2-1.4),xi),max(sx*(OW/2-1.4),xi),-OH/2-2.2,OH/2,-(GT+PT+0.25)-0.01,-(GT+PT+0.25)),
-                      cube(min(sx*(OW/2+0.25),xi),max(sx*(OW/2+0.25),xi),-OH/2-2.2,OH/2,-(GT+PT+0.25)-1.6,-(GT+PT+0.25)-1.59)])
+    rail=cube(min(xi,xo),max(xi,xo),(MY-OH/2)-2.2,(MY+OH/2),-(GT+PT+0.25)-1.6,0)
+    lip=M.batch_hull([cube(min(sx*(OW/2-1.2),xi),max(sx*(OW/2-1.2),xi),(MY-OH/2)-2.2,(MY+OH/2),-(GT+PT+0.25)-0.01,-(GT+PT+0.25)),
+                      cube(min(sx*(OW/2+0.25),xi),max(sx*(OW/2+0.25),xi),(MY-OH/2)-2.2,(MY+OH/2),-(GT+PT+0.25)-1.6,-(GT+PT+0.25)-1.59)])
     lid=lid+rail+lip
-lid=lid+cube(-OW/2-2.3,OW/2+2.3,-OH/2-2.2,-OH/2-0.2,-(GT+PT+0.25)-1.6,0)   # end stop (-y)
+lid=lid+cube(-OW/2-2.3,OW/2+2.3,(MY-OH/2)-2.2,(MY-OH/2)-0.2,-(GT+PT+0.25)-1.6,0)   # end stop (-y)
 # lid ring vs rails clash -> fine (rails inside ring)
 T_=tm(tray); Lm=tm(lid)
 print('tray',T_.is_watertight,len(T_.split(only_watertight=False)),T_.bounds.round(1).tolist())
